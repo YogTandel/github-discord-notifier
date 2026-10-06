@@ -14,7 +14,7 @@ const {
   DESCRIPTION_LIMIT,
   FIELD_VALUE_LIMIT,
   TOTAL_LIMIT,
-  COMMIT_BODY_LIMIT,
+  MIN_COMMIT_BODY,
 } = require('../src/formatters')
 
 const REPO = { full_name: 'clipwaveapp/clipwave-vps-api', html_url: 'https://github.com/x' }
@@ -75,6 +75,61 @@ test('push embed handles several commits', () => {
   assert.match(e.title, /\*\*2\*\* new commits/)
   assert.match(e.description, /body one/)
   assert.match(e.description, /body two/)
+})
+
+test('a single commit keeps nearly the whole description budget', () => {
+  // Regression: a fixed 900-char per-commit cap truncated a real commit body
+  // mid-sentence while ~3200 characters of Discord's budget went unused.
+  // 150 lines lands around 2900 characters: comfortably past the old 900
+  // cap that truncated a real commit body mid-sentence, and comfortably
+  // inside Discord's 4096.
+  const body = Array.from({ length: 150 }, (_, i) => `line ${i} of the body`).join('\n')
+  const e = pushEmbed({
+    ref: 'refs/heads/main',
+    repository: REPO,
+    commits: [
+      { id: 'a'.repeat(40), message: 'subject here\n\n' + body, author: { name: 'A' } },
+    ],
+  })
+  assert.ok(e.description.length > 900, `expected >900 chars, got ${e.description.length}`)
+  assert.match(e.description, /line 149 of the body/)
+  assert.ok(!e.description.includes('…'), 'nothing should be clipped')
+  assert.ok(e.description.length <= DESCRIPTION_LIMIT)
+})
+
+test('a many-commit push still shows a useful amount of each body', () => {
+  const commits = Array.from({ length: 8 }, (_, i) => ({
+    id: String(i).repeat(40),
+    message: `subject ${i}\n\n${'detail line\n'.repeat(200)}`,
+    author: { name: `A${i}` },
+  }))
+  const e = pushEmbed({ ref: 'refs/heads/main', repository: REPO, commits })
+  assert.match(e.description, /subject 0/)
+  assert.match(e.description, /subject 7/)
+  assert.ok(e.description.length <= DESCRIPTION_LIMIT, 'must still respect Discord limit')
+  for (let i = 0; i < 8; i++) {
+    assert.ok(e.description.includes(`subject ${i}`), `commit ${i} must appear`)
+  }
+})
+
+test('headers are never the thing that gets clipped', () => {
+  // The sha, subject and author identify a commit, so the body budget is what
+  // shrinks when space runs out - never the header itself.
+  const commits = ['first', 'second', 'third'].map((s, i) => ({
+    id: String(i + 1).repeat(40),
+    message: `${s} subject\n\n${'body text\n'.repeat(400)}`,
+    author: { name: `Author${i}` },
+  }))
+  const e = pushEmbed({ ref: 'refs/heads/main', repository: REPO, commits })
+  commits.forEach((c, i) => {
+    const subject = c.message.split('\n')[0]
+    assert.ok(
+      e.description.includes(`${String(i + 1).repeat(7)}`),
+      `commit ${i} sha must be present`,
+    )
+    assert.ok(e.description.includes(subject), `commit ${i} subject must be present`)
+    assert.ok(e.description.includes(`Author${i}`), `commit ${i} author must be present`)
+  })
 })
 
 test('push embed flags a force push', () => {
@@ -185,8 +240,8 @@ test('embedsFor routes each supported event and ignores the rest', () => {
   )
 })
 
-test('commits limit is the documented one', () => {
-  assert.equal(COMMIT_BODY_LIMIT, 900)
+test('limits are the documented ones', () => {
   assert.equal(DESCRIPTION_LIMIT, 4096)
   assert.equal(TOTAL_LIMIT, 6000)
+  assert.equal(MIN_COMMIT_BODY, 300)
 })
