@@ -1,0 +1,16 @@
+{
+  "name": "github-discord-notifier",
+  "version": "1.0.0",
+  "description": "Posts full commit, Action and release detail to Discord. GitHub's own integration truncates commit subjects and reduces Actions and releases to a title.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/formatters.test.js test/e2e.test.js"
+  },
+  "dependencies": {}
+}
