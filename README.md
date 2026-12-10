@@ -44,14 +44,20 @@ Run `npm run dev` for the same Worker on `http://localhost:8787`.
 
 ## Add the GitHub webhook
 
-Per repository: Settings → Webhooks → Add webhook
+Per repository: **Settings → Webhooks → Add webhook**.
 
-```
-Payload URL:  https://github-discord-notifier.<subdomain>.workers.dev/webhooks/github
-Content type: application/json
-Secret:       <the GITHUB_WEBHOOK_SECRET you set>
-Events:       push, workflow runs, releases
-```
+| Field | Value |
+|---|---|
+| Payload URL | `https://github-discord-notifier.<subdomain>.workers.dev/webhooks/github` |
+| Content type | `application/json` |
+| Secret | the `GITHUB_WEBHOOK_SECRET` you set |
+| SSL verification | Enable |
+| Which events? | *Let me select individual events* → **Pushes**, **Workflow runs**, **Releases**. Deselect *Everything*, or stars and issues arrive too and are only ignored. |
+
+Then **Add webhook**. GitHub sends a `ping` immediately: open the hook's
+**Recent Deliveries** and the `ping` must be `200`. A `401` means the secret
+does not match the Worker's; a `404` means the URL is wrong — the
+`/webhooks/github` path is required, the bare host only answers `GET /health`.
 
 ## Configure
 
