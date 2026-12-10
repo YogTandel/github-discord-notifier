@@ -17,9 +17,6 @@ const TOTAL_LIMIT = 6000
 const DESCRIPTION_LIMIT = 4096
 const FIELD_VALUE_LIMIT = 1024
 const FIELD_NAME_LIMIT = 256
-// Commit bodies are the bulk of the value here; this keeps one enormous
-// commit from crowding every other commit out of the message.
-const COMMIT_BODY_LIMIT = 900
 
 /** Clip to `max`, marking that something was removed. */
 function clip(text, max) {
@@ -37,14 +34,44 @@ function codeBlock(body, max = BLOCK_LIMIT) {
   return '```\n' + s + '\n```'
 }
 
+// A single commit gets nearly the whole Discord budget; a ten-commit push
+// still shows a useful amount of each. The floor stops a pathological push
+// from clipping every body to nothing.
+const MIN_COMMIT_BODY = 300
+
 /**
- * Commit body already often contains fenced blocks, so it is not re-wrapped;
- * only its length is controlled.
+ * Build the description for a push, sharing what is left of the Discord
+ * description budget evenly between the commits.
+ *
+ * Headers (sha, subject, author) are reserved first because they identify
+ * each commit and must never be the thing that gets cut. Whatever remains is
+ * divided equally, so one commit keeps almost all of the 4096 characters
+ * instead of being clipped to a fixed 900 while most of the budget went
+ * unused.
  */
-function commitBody(body) {
-  const s = String(body || '').trim()
-  if (!s) return ''
-  return clip(s, COMMIT_BODY_LIMIT)
+function commitDescription(commits) {
+  if (!commits.length) return '_No commits in this push._'
+
+  const entries = commits.map((c) => {
+    const { subject, body } = splitMessage(c.message)
+    const author = (c.author && c.author.name) || 'unknown'
+    const header =
+      `**\`${shortSha(c.id)}\`** ${subject || '_(no subject)_'}\n\`${author}\``
+    return { header, body: String(body || '').trim() }
+  })
+
+  // Two newlines between blocks, plus one after each header.
+  const fixed = entries.reduce(
+    (n, e) => n + e.header.length + 2,
+    2 * (entries.length - 1),
+  )
+  const remaining = Math.max(0, DESCRIPTION_LIMIT - fixed)
+  const share = Math.max(MIN_COMMIT_BODY, Math.floor(remaining / entries.length))
+
+  const blocks = entries.map((e) =>
+    e.body ? `${e.header}\n${clip(e.body, share)}` : e.header,
+  )
+  return clip(blocks.join('\n\n'), DESCRIPTION_LIMIT)
 }
 
 /**
@@ -129,23 +156,12 @@ function pushEmbed(payload) {
       ? `⚠️ **Force-pushed** \`${branch}\` on **${full}**`
       : `**${commits.length}** new ${commitWord(commits.length)} on \`${branch}\``
 
-  const blocks = []
-  for (const c of commits) {
-    const { subject, body } = splitMessage(c.message)
-    const author = (c.author && c.author.name) || 'unknown'
-    const line = `**\`${shortSha(c.id)}\`** ${subject || '_(no subject)_'}\n` +
-      `\`${author}\``
-    const bodyText = commitBody(body)
-    blocks.push(bodyText ? `${line}\n${bodyText}` : line)
-  }
-
-  const bodyText = blocks.join('\n\n') || '_No commits in this push._'
   const compare = payload.compare || (repo.html_url ? `${repo.html_url}/compare/${payload.before}…${payload.head}` : '')
 
   const embed = {
     title: clip(header, 256),
     url: compare || repo.html_url || undefined,
-    description: clip(bodyText, DESCRIPTION_LIMIT),
+    description: commitDescription(commits),
     color: forced ? COLOURS.force_push : isTag ? COLOURS.tag : COLOURS.push,
     footer: { text: clip(`${full} · ${range}`, 2048) },
     timestamp: head && head.timestamp ? head.timestamp : undefined,
@@ -289,9 +305,10 @@ module.exports = {
   DESCRIPTION_LIMIT,
   FIELD_VALUE_LIMIT,
   FIELD_NAME_LIMIT,
-  COMMIT_BODY_LIMIT,
   clip,
   codeBlock,
+  commitDescription,
+  MIN_COMMIT_BODY,
   splitMessage,
   shortSha,
   pushEmbed,
