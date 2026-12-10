@@ -1,16 +1,39 @@
 {
   "name": "github-discord-notifier",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Posts full commit, Action and release detail to Discord. GitHub's own integration truncates commit subjects and reduces Actions and releases to a title.",
   "private": true,
   "license": "MIT",
+  "author": "Yog Tandel",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YogTandel/github-discord-notifier.git"
+  },
+  "bugs": {
+    "url": "https://github.com/YogTandel/github-discord-notifier/issues"
+  },
+  "homepage": "https://github.com/YogTandel/github-discord-notifier#readme",
+  "keywords": [
+    "cloudflare-workers",
+    "discord-webhook",
+    "github-webhook",
+    "notifications",
+    "typescript"
+  ],
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
-  "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "test": "node --test test/formatters.test.js test/e2e.test.js"
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
-  "dependencies": {}
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
 }
