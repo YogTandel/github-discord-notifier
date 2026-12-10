@@ -12,14 +12,15 @@ npm ci
 npm run dev        # Worker on http://localhost:8787
 ```
 
-Secrets for local runs come from environment variables, not `.dev.vars` in the
-repo:
+Secrets for local runs go in `.dev.vars` at the repo root. Wrangler loads it
+automatically and it is gitignored, so nothing real is ever committed:
 
 ```bash
-DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/... \
-GITHUB_WEBHOOK_SECRET=dev-secret \
-npm run dev
+GITHUB_WEBHOOK_SECRET=dev-secret
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
 ```
+
+Exporting the same two variables in the shell works too and takes precedence.
 
 ## Before opening a pull request
 
